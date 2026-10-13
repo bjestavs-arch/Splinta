@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Splinta – matchanalys</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1>Splinta</h1>
+      <p class="sub">Matchanalys för Splinter Cell Chaos Theory, från <code>ChaosTheory.log</code></p>
+    </div>
+    <label class="file-btn">
+      <input type="file" id="file" accept=".log,.txt,.ini,text/plain">
+      Öppna logg…
+    </label>
+  </header>
+
+  <section id="drop" class="drop">
+    <p><strong>Släpp din <code>ChaosTheory.log</code> här</strong> eller välj den med knappen ovan.</p>
+    <p class="muted">Filen läses lokalt i webbläsaren och laddas inte upp någonstans.</p>
+  </section>
+
+  <main id="app" hidden>
+    <form id="filters" class="filters" autocomplete="off">
+      <label>Från <input type="date" name="from"></label>
+      <label>Till <input type="date" name="to"></label>
+      <label>Karta <select name="map"></select></label>
+      <label>Spelare <select name="player"></select></label>
+      <label>Uppställning
+        <select name="lineup">
+          <option value="versus">Versus (minst 1 mot 1)</option>
+          <option value="even">Jämna lag</option>
+          <option value="2v2">Bara 2 mot 2</option>
+          <option value="all">Alla, även ensamspel</option>
+        </select>
+      </label>
+      <fieldset class="formats">
+        <legend>Loggformat</legend>
+        <label><input type="checkbox" name="fmt" value="A" checked> A</label>
+        <label><input type="checkbox" name="fmt" value="B" checked> B</label>
+        <label><input type="checkbox" name="fmt" value="C" checked> C</label>
+      </fieldset>
+      <label class="check"><input type="checkbox" name="decided" checked> Bara avgjorda</label>
+      <button type="button" id="reset" class="link">Återställ</button>
+      <details class="aliases">
+        <summary>Smeknamn / alias</summary>
+        <p class="muted">Ett per rad, <code>gammalt = nytt</code>. Skiftläge ignoreras alltid (LogiMOX = LogiMoX).</p>
+        <textarea name="aliases" rows="3" placeholder="LogiMoxx = LogiMoX"></textarea>
+      </details>
+    </form>
+
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="overview" aria-selected="true">Översikt</button>
+      <button role="tab" data-tab="players">Spelare</button>
+      <button role="tab" data-tab="teams">Lag &amp; möten</button>
+      <button role="tab" data-tab="maps">Kartor</button>
+      <button role="tab" data-tab="matches">Matcher</button>
+      <button role="tab" data-tab="formats">Loggformat</button>
+    </nav>
+
+    <section id="view" class="view"></section>
+  </main>
+
+  <div id="tip" class="tip" hidden></div>
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>

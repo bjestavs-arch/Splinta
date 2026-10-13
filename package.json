@@ -1,0 +1,12 @@
+{
+  "name": "splinta",
+  "version": "1.0.0",
+  "description": "Matchanalys för Splinter Cell Chaos Theory (ChaosTheory.log)",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "start": "python3 -m http.server 8000",
+    "stats": "node bin/sc-stats.js"
+  }
+}

@@ -1,0 +1,3 @@
+node_modules/
+# Egna loggar läggs här lokalt; checka in med `git add -f` om de ska publiceras.
+data/*.log
