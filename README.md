@@ -20,6 +20,12 @@ Snabb sammanfattning i terminalen:
 npm run stats -- path/till/ChaosTheory.log
 ```
 
+En fristående HTML-fil med loggen inbäddad, att dela eller öppna utan server:
+
+```sh
+npm run build -- splinta.html path/till/ChaosTheory.log
+```
+
 ## Vyer
 
 - **Översikt**: antal matcher, speltid, spionernas vinstandel och utveckling per månad, kvartal eller år.

@@ -83,16 +83,6 @@ document.addEventListener('drop', async (e) => {
   if (f) load(await readFile(f), f.name);
 });
 
-// Ligger det en logg bredvid sidan (data/ChaosTheory.log) läses den in direkt.
-(async () => {
-  const embedded = document.getElementById('embedded-log');
-  if (embedded) return load(embedded.textContent, 'inbäddad');
-  try {
-    const res = await fetch('data/ChaosTheory.log');
-    if (res.ok) load(new TextDecoder('latin1').decode(await res.arrayBuffer()), 'data/ChaosTheory.log');
-  } catch { /* ingen fil – vänta på att användaren väljer en */ }
-})();
-
 // ---------- filter ----------
 const form = $('#filters');
 form.aliases.value = store.get('splinta.aliases') || '';
@@ -513,3 +503,14 @@ document.addEventListener('mousemove', (e) => {
   tip.style.left = `${x}px`;
   tip.style.top = `${y}px`;
 });
+
+// Körs sist så att formulär och lyssnare finns. Inbäddad logg (fristående
+// HTML-fil) eller data/ChaosTheory.log bredvid sidan läses in direkt.
+(async () => {
+  const embedded = document.getElementById('embedded-log');
+  if (embedded) return load(embedded.textContent, 'inbäddad');
+  try {
+    const res = await fetch('data/ChaosTheory.log');
+    if (res.ok) load(new TextDecoder('latin1').decode(await res.arrayBuffer()), 'data/ChaosTheory.log');
+  } catch { /* ingen fil – vänta på att användaren väljer en */ }
+})();
