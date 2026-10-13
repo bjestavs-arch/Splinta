@@ -289,3 +289,39 @@ export function lineupStats(matches) {
   }
   return [...by.values()].sort((x, y) => y.games - x.games);
 }
+
+// Lagets nyckel för en sida i en match, t.ex. "bjestavs+doxos".
+export function teamKey(m, side) {
+  return [...new Set(m.players.filter((p) => p.team === side).map((p) => p.key))].sort().join('+');
+}
+
+// Lag mot lag per karta: hur ofta lag A vinner mot lag B, totalt och per sida.
+// Kartorna spelas oftast två gånger med ombytta sidor, så A:s totala andel
+// säger hur jämn kartan är mellan lagen oavsett vem som spelar spion.
+export function mapMatchup(matches, a, b) {
+  const by = new Map();
+  for (const m of matches) {
+    if (!m.winner) continue;
+    const spy = teamKey(m, 'spy');
+    const merc = teamKey(m, 'merc');
+    let aSide;
+    if (spy === a && merc === b) aSide = 'spy';
+    else if (spy === b && merc === a) aSide = 'merc';
+    else continue;
+    let s = by.get(m.map.key);
+    if (!s) by.set(m.map.key, (s = { key: m.map.key, name: m.map.base, games: 0, aWins: 0, aSpyGames: 0, aSpyWins: 0, aMercGames: 0, aMercWins: 0 }));
+    const aWon = m.winner === aSide;
+    s.games++;
+    if (aWon) s.aWins++;
+    if (aSide === 'spy') {
+      s.aSpyGames++;
+      if (aWon) s.aSpyWins++;
+    } else {
+      s.aMercGames++;
+      if (aWon) s.aMercWins++;
+    }
+  }
+  return [...by.values()]
+    .map((s) => ({ ...s, bWins: s.games - s.aWins, aRate: s.aWins / s.games, balance: Math.abs(s.aWins / s.games - 0.5) }))
+    .sort((x, y) => y.games - x.games);
+}

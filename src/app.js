@@ -1,7 +1,7 @@
 import { parseLog, FORMATS } from './parser.js';
 import {
   DEFAULT_FILTERS, parseAliases, prepare, applyFilters, overview, playerStats, mapStats,
-  partnerStats, headToHead, timeline, formatSummary, lineupStats, sideCounts,
+  partnerStats, headToHead, timeline, formatSummary, lineupStats, sideCounts, mapMatchup,
 } from './analysis.js';
 import { barChart, rateChart, splitBars } from './charts.js';
 
@@ -20,6 +20,9 @@ const state = {
   tab: store.get('splinta.tab') || 'overview',
   granularity: 'quarter',
   splitVariants: false,
+  mapMode: 'sides', // 'sides' | 'teams'
+  matchup: '', // "lagA|lagB"
+  mapSort: 'games', // 'games' | 'even'
   playerSort: 'games',
   matchSearch: '',
   matchPage: 0,
@@ -41,6 +44,7 @@ const sideName = { spy: 'Spioner', merc: 'Legosoldater' };
 const limit = (v) => (v === Infinity ? '∞' : v ?? '–');
 
 // ---------- inläsning ----------
+// source: { kind: 'local' | 'embedded' | 'file', name? }
 function load(text, source) {
   const { matches } = parseLog(text);
   state.all = matches;
@@ -50,6 +54,34 @@ function load(text, source) {
   $('#app').hidden = false;
   fillSelects();
   render();
+  showSource();
+}
+
+function showSource(message, isError = false) {
+  const el = $('#source');
+  el.classList.toggle('error', isError);
+  if (message) {
+    el.textContent = message;
+    return;
+  }
+  const src = state.source;
+  if (!src) return (el.textContent = '');
+  const done = state.all.filter((m) => m.status === 'complete');
+  const last = done.findLast((m) => m.date)?.date;
+  const what = {
+    embedded: 'Publicerad logg',
+    file: src.name,
+    local: `Lokal fil ${src.name}, visas bara för dig`,
+  }[src.kind];
+  el.textContent = `${what} · ${state.all.length} poster, senaste match ${fdate(last)}`;
+  const embedded = document.getElementById('embedded-log');
+  if (src.kind === 'local' && embedded) {
+    const back = document.createElement('button');
+    back.type = 'button';
+    back.textContent = 'Visa publicerade loggen';
+    back.addEventListener('click', () => load(embedded.textContent, { kind: 'embedded' }));
+    el.append(' · ', back);
+  }
 }
 
 function applyAliases() {
@@ -60,7 +92,8 @@ function applyAliases() {
 
 $('#file').addEventListener('change', async (e) => {
   const f = e.target.files[0];
-  if (f) load(await readFile(f), f.name);
+  e.target.value = '';
+  if (f) load(await readFile(f), { kind: 'local', name: f.name });
 });
 
 async function readFile(f) {
@@ -80,7 +113,7 @@ document.addEventListener('drop', async (e) => {
   e.preventDefault();
   document.body.classList.remove('dragging');
   const f = e.dataTransfer.files[0];
-  if (f) load(await readFile(f), f.name);
+  if (f) load(await readFile(f), { kind: 'local', name: f.name });
 });
 
 // ---------- filter ----------
@@ -323,6 +356,7 @@ function renderTeams(view, sel) {
 
 // ---------- kartor ----------
 function renderMaps(view, sel) {
+  if (state.mapMode === 'teams') return renderMapTeams(view, sel);
   const rows = mapStats(sel, state.splitVariants);
   const label = (r) => (r.variant && r.variant !== 'Original' ? `${r.name} (${r.variant})` : r.name);
   const top = rows.slice(0, 25);
@@ -330,6 +364,9 @@ function renderMaps(view, sel) {
     <div class="card">
       <div class="chart-head">
         <h2>Vinster per karta</h2>
+        ${seg('mapmode', [['sides', 'Spioner mot lego'], ['teams', 'Lag mot lag']], state.mapMode)}
+      </div>
+      <div class="chart-head">
         <div class="legend"><span style="--c:var(--series-1)">Spioner</span><span style="--c:var(--series-2)">Legosoldater</span></div>
         ${seg('variants', [['0', 'Slå ihop varianter'], ['1', 'Dela upp varianter']], state.splitVariants ? '1' : '0')}
       </div>
@@ -343,6 +380,7 @@ function renderMaps(view, sel) {
         <tbody>${rows.map((r) => `<tr><td class="l">${esc(label(r))}</td><td class="l">${esc(r.variants.join(', '))}</td><td>${r.games}</td><td>${pct(r.spyRate)}</td><td>${dur(Math.round(r.avgSeconds))}</td><td>${r.avgSpyWinSeconds ? dur(Math.round(r.avgSpyWinSeconds)) : '–'}</td></tr>`).join('')}</tbody>
       </table></div>
     </div>`;
+  bindSeg(view, 'mapmode', setMapMode);
   bindSeg(view, 'variants', (v) => {
     state.splitVariants = v === '1';
     render();
@@ -351,6 +389,68 @@ function renderMaps(view, sel) {
     label: 'Spion- och legovinster per karta',
     nameOf: label,
     tipOf: (r) => `${label(r)}\nSpioner ${r.spyWins} (${pct(r.spyRate)})\nLegosoldater ${r.mercWins}\nSnittlängd ${dur(Math.round(r.avgSeconds))}`,
+  });
+}
+
+function setMapMode(v) {
+  state.mapMode = v;
+  render();
+}
+
+// Lag mot lag: vilka kartor är jämna mellan två bestämda lag, oavsett sida.
+function renderMapTeams(view, sel) {
+  const lineups = lineupStats(sel).filter((l) => l.games >= 5);
+  const keyOf = (l) => `${l.a.join('+')}|${l.b.join('+')}`;
+  const team = (k) => k.split('+').map(name).join(' + ');
+  if (!lineups.some((l) => keyOf(l) === state.matchup)) state.matchup = lineups[0] ? keyOf(lineups[0]) : '';
+  const [a, b] = state.matchup ? state.matchup.split('|') : ['', ''];
+  const rows = state.matchup ? mapMatchup(sel, a, b) : [];
+  if (state.mapSort === 'even') rows.sort((x, y) => x.balance - y.balance || y.games - x.games);
+  const charted = rows.filter((r) => r.games >= 4).slice(0, 25);
+  const verdict = (r) => {
+    if (r.games < 6) return '<span class="muted">för få</span>';
+    if (r.balance <= 0.1) return '<span class="pill even">Jämn</span>';
+    return `<span class="pill">${r.aRate > 0.5 ? team(a) : team(b)}</span>`;
+  };
+  const totals = rows.reduce((t, r) => ({ games: t.games + r.games, aWins: t.aWins + r.aWins }), { games: 0, aWins: 0 });
+  const even = rows.filter((r) => r.games >= 6 && r.balance <= 0.1).length;
+  view.innerHTML = `
+    <div class="card">
+      <div class="chart-head">
+        <h2>Vinster per karta</h2>
+        ${seg('mapmode', [['sides', 'Spioner mot lego'], ['teams', 'Lag mot lag']], state.mapMode)}
+      </div>
+      <div class="map-controls">
+        <label>Möte <select id="matchup">${lineups.map((l) => `<option value="${esc(keyOf(l))}" ${keyOf(l) === state.matchup ? 'selected' : ''}>${team(l.a.join('+'))} mot ${team(l.b.join('+'))} (${l.games})</option>`).join('')}</select></label>
+        ${seg('mapsort', [['games', 'Mest spelade'], ['even', 'Jämnast först']], state.mapSort)}
+      </div>
+      <p class="muted">Kartorna spelas oftast två gånger med ombytta sidor, så andelen visar hur jämn kartan är mellan lagen oavsett vem som är spion. ${rows.length ? `Totalt vann ${team(a)} ${totals.aWins} av ${totals.games} (${pct(totals.aWins / totals.games)}). ${even} kartor är jämna (40–60 %, minst 6 möten).` : 'Inga återkommande möten i urvalet.'} Kartor med minst 4 möten visas, streckad linje = 50 %.</p>
+      ${rows.length ? `<div class="legend"><span style="--c:var(--series-3)">${team(a)}</span><span style="--c:var(--series-4)">${team(b)}</span></div>` : ''}
+      <div id="c-maps"></div>
+    </div>
+    <div class="card">
+      <h2>Alla kartor i mötet</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th class="l">Karta</th><th>Möten</th><th>${team(a)} vann</th><th>${team(a)} som spion</th><th>${team(a)} som lego</th><th class="l">Fördel</th></tr></thead>
+        <tbody>${rows.map((r) => `<tr><td class="l">${esc(r.name)}</td><td>${r.games}</td><td>${r.aWins}–${r.bWins} (${pct(r.aRate)})</td><td>${r.aSpyWins}/${r.aSpyGames}</td><td>${r.aMercWins}/${r.aMercGames}</td><td class="l">${verdict(r)}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">Inga möten</td></tr>'}</tbody>
+      </table></div>
+    </div>`;
+  bindSeg(view, 'mapmode', setMapMode);
+  bindSeg(view, 'mapsort', (v) => {
+    state.mapSort = v;
+    render();
+  });
+  $('#matchup', view)?.addEventListener('change', (e) => {
+    state.matchup = e.target.value;
+    render();
+  });
+  splitBars($('#c-maps', view), charted, {
+    label: 'Vinster per karta mellan två lag',
+    nameOf: (r) => r.name,
+    left: (r) => r.aWins,
+    right: (r) => r.bWins,
+    cls: ['s3', 's4'],
+    tipOf: (r) => `${r.name}\n${team(a)}: ${r.aWins} (${pct(r.aRate)})\n${team(b)}: ${r.bWins}\n${team(a)} som spion ${r.aSpyWins}/${r.aSpyGames}, som lego ${r.aMercWins}/${r.aMercGames}`,
   });
 }
 
@@ -504,13 +604,84 @@ document.addEventListener('mousemove', (e) => {
   tip.style.top = `${y}px`;
 });
 
+// ---------- uppladdning (publicerad sida) ----------
+// Den publicerade sidan bär loggen inbäddad. Den som får ändra sidan kan
+// ladda upp en ny logg: sidan bygger då om sig själv från sin egen mall
+// (page-template, se scripts/build-single.mjs) med den nya loggen och
+// publicerar den som en ny version. Alla besökare, även utloggade på en
+// publik länk, ser därefter den nya loggen. Utanför claude.ai hoppas detta över.
+const LOG_MARK = '@@' + 'LOG@@';
+const TEMPLATE_MARK = '@@' + 'TEMPLATE@@';
+const SKELETON_HEAD =
+  '<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>' +
+  ':root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}' +
+  '</style></head><body>';
+let artifactApi = null;
+
+async function initPublishing() {
+  const tpl = document.getElementById('page-template');
+  if (!tpl || !window.claude?.use) return;
+  const [artifact, user] = await Promise.all([window.claude.use('artifact'), window.claude.use('user')]);
+  if (!artifact || !user || !(await user.canEdit().catch(() => false))) return;
+  artifactApi = artifact;
+  $('#upload-btn').hidden = false;
+}
+
+const fromBase64 = (b64) => new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)));
+const toBase64 = (text) => {
+  const bytes = new TextEncoder().encode(text);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+};
+
+function buildPage(logText) {
+  const b64 = document.getElementById('page-template').textContent.trim();
+  const template = fromBase64(b64);
+  // Funktioner som ersättare så att "$" i loggen inte tolkas som mönster.
+  const page = template.replace(TEMPLATE_MARK, () => b64).replace(LOG_MARK, () => logText);
+  return `${SKELETON_HEAD}${page}</body></html>`;
+}
+
+const UPLOAD_ERRORS = {
+  too_large: 'Filen är för stor för att publiceras.',
+  rate_limited: 'För många uppladdningar på kort tid. Vänta en stund och försök igen.',
+  not_writer: 'Du har inte behörighet att ändra den här sidan.',
+  not_granted: 'Du har inte behörighet att ändra den här sidan.',
+  conflict: 'Sidan uppdaterades samtidigt av någon annan. Den laddas om, försök sedan igen.',
+};
+
+$('#upload').addEventListener('change', async (e) => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (!f || !artifactApi) return;
+  const text = (await readFile(f)).replace(/\r\n/g, '\n');
+  const matches = parseLog(text).matches.filter((m) => m.status === 'complete');
+  if (!matches.length) {
+    showSource(`${f.name} innehåller inga matcher. Välj ChaosTheory.log från spelets mapp.`, true);
+    return;
+  }
+  if (/<\/script|<!--/i.test(text)) {
+    showSource(`${f.name} innehåller tecken som inte går att bädda in i sidan.`, true);
+    return;
+  }
+  showSource(`Publicerar ${f.name} med ${matches.length} matcher …`);
+  try {
+    await artifactApi.publish(buildPage(text));
+    showSource(`${f.name} är publicerad. Sidan laddas om med den nya loggen.`);
+  } catch (err) {
+    showSource(UPLOAD_ERRORS[err?.code] || 'Uppladdningen misslyckades. Försök igen.', true);
+  }
+});
+
 // Körs sist så att formulär och lyssnare finns. Inbäddad logg (fristående
 // HTML-fil) eller data/ChaosTheory.log bredvid sidan läses in direkt.
 (async () => {
   const embedded = document.getElementById('embedded-log');
-  if (embedded) return load(embedded.textContent, 'inbäddad');
+  initPublishing();
+  if (embedded) return load(embedded.textContent, { kind: 'embedded' });
   try {
     const res = await fetch('data/ChaosTheory.log');
-    if (res.ok) load(new TextDecoder('latin1').decode(await res.arrayBuffer()), 'data/ChaosTheory.log');
+    if (res.ok) load(new TextDecoder('latin1').decode(await res.arrayBuffer()), { kind: 'file', name: 'data/ChaosTheory.log' });
   } catch { /* ingen fil – vänta på att användaren väljer en */ }
 })();

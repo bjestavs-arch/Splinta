@@ -26,12 +26,17 @@ En fristående HTML-fil med loggen inbäddad, att dela eller öppna utan server:
 npm run build -- splinta.html path/till/ChaosTheory.log
 ```
 
+Publicerad på claude.ai (med kapabiliteten `artifact`) visar sidan knappen
+**Ladda upp ny logg** för den som får ändra sidan. Sidan bygger då om sig själv
+med den nya loggen inbäddad och publicerar en ny version, så alla besökare ser
+den senaste loggen. Ingen npm eller annan installation behövs för det.
+
 ## Vyer
 
 - **Översikt**: antal matcher, speltid, spionernas vinstandel och utveckling per månad, kvartal eller år.
 - **Spelare**: vinstandel totalt och per sida, mål per spionmatch, kills och K/D som legosoldat, antal gånger som värd. Kolumnerna går att sortera.
 - **Lag & möten**: exakta laguppställningar mot varandra, lagkamratspar och en tabell över inbördes möten.
-- **Kartor**: spion- mot legovinster per karta, med varianterna (Enhanced, Phoenix's, UMP, Snake, PS2) ihopslagna eller uppdelade.
+- **Kartor**: spion- mot legovinster per karta, med varianterna (Enhanced, Phoenix's, UMP, Snake, PS2) ihopslagna eller uppdelade. Läget *Lag mot lag* visar för ett valt möte vilka kartor som är jämna mellan lagen, oavsett vem som spelade spion.
 - **Matcher**: sökbar matchlista med detaljer per match.
 - **Loggformat**: vilka format loggen innehåller, när de byttes, och vilka poster som är trasiga.
 

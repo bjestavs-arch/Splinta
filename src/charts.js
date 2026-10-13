@@ -144,8 +144,8 @@ export function rateChart(container, buckets, series, { label, tipOf, minGames =
   formatBands(svg, buckets, (i) => m.l + i * slot, slot, H - 18, 16);
 }
 
-// 100 %-staplar: spioner mot legosoldater per karta.
-export function splitBars(container, rows, { label, nameOf, tipOf }) {
+// 100 %-staplar per rad, t.ex. spioner mot legosoldater per karta.
+export function splitBars(container, rows, { label, nameOf, tipOf, left = (r) => r.spyWins, right = (r) => r.mercWins, cls = ['s1', 's2'] }) {
   const rowH = 26;
   const W = widthOf(container);
   const m = { l: Math.min(190, W * 0.4), r: 50, t: 4, b: 4 };
@@ -155,12 +155,14 @@ export function splitBars(container, rows, { label, nameOf, tipOf }) {
   rows.forEach((r, i) => {
     const y = m.t + i * rowH + 4;
     const h = rowH - 10;
-    const total = r.spyWins + r.mercWins;
+    const lv = left(r);
+    const rv = right(r);
+    const total = lv + rv;
     el('text', { x: m.l - 8, y: y + h / 2 + 4, 'text-anchor': 'end', class: 'row-label' }, svg).textContent = nameOf(r);
     if (!total) return;
-    const sw = (r.spyWins / total) * iw;
-    if (r.spyWins) el('rect', { x: m.l, y, width: Math.max(0, sw - (r.mercWins ? 1 : 0)), height: h, rx: 3, class: 'bar s1' }, svg);
-    if (r.mercWins) el('rect', { x: m.l + sw + (r.spyWins ? 1 : 0), y, width: Math.max(0, iw - sw - (r.spyWins ? 1 : 0)), height: h, rx: 3, class: 'bar s2' }, svg);
+    const sw = (lv / total) * iw;
+    if (lv) el('rect', { x: m.l, y, width: Math.max(0, sw - (rv ? 1 : 0)), height: h, rx: 3, class: `bar ${cls[0]}` }, svg);
+    if (rv) el('rect', { x: m.l + sw + (lv ? 1 : 0), y, width: Math.max(0, iw - sw - (lv ? 1 : 0)), height: h, rx: 3, class: `bar ${cls[1]}` }, svg);
     el('text', { x: W - m.r + 6, y: y + h / 2 + 4, class: 'axis-label' }, svg).textContent = `n=${total}`;
     el('rect', { x: 0, y: y - 4, width: W, height: rowH, class: 'hit', 'data-tip': tipOf(r) }, svg);
   });

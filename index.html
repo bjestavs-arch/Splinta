@@ -8,14 +8,32 @@
 </head>
 <body>
   <header class="top">
-    <div>
-      <h1>Splinta</h1>
-      <p class="sub">Matchanalys för Splinter Cell Chaos Theory, från <code>ChaosTheory.log</code></p>
+    <div class="brand">
+      <svg class="goggles" viewBox="0 0 58 40" aria-hidden="true">
+        <rect class="strap" x="0" y="17" width="58" height="6" rx="3"></rect>
+        <circle class="rim" cx="29" cy="11" r="9"></circle>
+        <circle class="rim" cx="15" cy="26" r="9"></circle>
+        <circle class="rim" cx="43" cy="26" r="9"></circle>
+        <circle class="lens" cx="29" cy="11" r="5"></circle>
+        <circle class="lens d2" cx="15" cy="26" r="5"></circle>
+        <circle class="lens d3" cx="43" cy="26" r="5"></circle>
+      </svg>
+      <div>
+        <p class="eyebrow">Chaos Theory · Spies vs Mercs</p>
+        <h1>Splinta</h1>
+        <p id="source" class="source" aria-live="polite"></p>
+      </div>
     </div>
-    <label class="file-btn">
-      <input type="file" id="file" accept=".log,.txt,.ini,text/plain">
-      Öppna logg…
-    </label>
+    <div class="actions">
+      <label class="file-btn" id="upload-btn" hidden title="Sparas med sidan, så alla som öppnar länken ser den nya loggen">
+        <input type="file" id="upload" accept=".log,.txt,.ini,text/plain">
+        Ladda upp ny logg
+      </label>
+      <label class="file-btn secondary" title="Visas bara för dig, sparas inte">
+        <input type="file" id="file" accept=".log,.txt,.ini,text/plain">
+        Öppna lokalt…
+      </label>
+    </div>
   </header>
 
   <section id="drop" class="drop">

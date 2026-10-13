@@ -96,3 +96,15 @@ test('formatsammanfattning räknar trasiga poster', () => {
   assert.equal(s.B.fragment, 1);
   assert.equal(s.C.complete, 1);
 });
+
+test('lag mot lag per karta', async () => {
+  const { mapMatchup, teamKey } = await import('../src/analysis.js');
+  prepare(matches);
+  const sel = applyFilters(matches, DEFAULT_FILTERS);
+  assert.equal(teamKey(sel[0], 'merc'), 'bjestavs+doxos');
+  const rows = mapMatchup(sel, 'bjestavs+doxos', 'kakan+logimox');
+  const ghost = rows.find((r) => r.key === 'GHOST TOWN');
+  assert.deepEqual([ghost.games, ghost.aWins, ghost.aMercGames, ghost.aMercWins], [1, 1, 1, 1]);
+  const zio = rows.find((r) => r.key === 'ZIOPLEX');
+  assert.deepEqual([zio.games, zio.aWins, zio.aRate], [1, 0, 0]);
+});
