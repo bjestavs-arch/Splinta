@@ -46,20 +46,21 @@ alltid utan skiftläge.
 
 ## Loggformatets förändringar
 
-Spelet har skrivit matcherna på tre sätt. Varje post känns igen för sig
+Spelet har skrivit matcherna på fyra sätt. Varje post känns igen för sig
 (`src/parser.js`) och översätts till samma modell:
 
-| | Format A (2021 – juni 2024) | Format B (juni 2024 – mars 2025) | Format C (mars 2025 –) |
-|---|---|---|---|
-| Sektioner | `[MATCHINFO]`, `[ENDGAMEINFO]` | `[MatchInfo]`, `[EndGameInfo]` | som B |
-| Starttid | `NewGame=Thu Apr 01 16:09:40 2021` (lokal) | som A | `UTCTime=2025-03-31 18:56:41` (UTC) |
-| Läge | `Alternate=falseMode=Multi` på en rad | `Alternate=False` + `Mode=Story` | som B |
-| Lag / vinnare | `SPY`/`MERC`, `Victory=SPY\|MERCS` | `Spy`/`Merc`, `Victory=Spies\|Mercs` | som B |
-| Sant/falskt | `true`/`false` | `True`/`False` | som B |
-| Sista mål | `LastObjectiveTimetaken` | `LastObjectiveTimeTaken` | som B |
+| | Format A (2021 – juni 2024) | Format B (juni 2024 – mars 2025) | Format C (mars 2025 – okt 2026) | Format D (okt 2026 –) |
+|---|---|---|---|---|
+| Sektioner | `[MATCHINFO]`, `[ENDGAMEINFO]` | `[MatchInfo]`, `[EndGameInfo]` | som B | bara `[TeamInfoSpy]`, `[TeamInfoMerc]`, `[EndGameInfo]` |
+| Starttid | `NewGame=Thu Apr 01 16:09:40 2021` (lokal) | som A | `UTCTime=2025-03-31 18:56:41` (UTC) | saknas |
+| Läge | `Alternate=falseMode=Multi` på en rad | `Alternate=False` + `Mode=Story` | som B | saknas (även karta) |
+| Lag / vinnare | `SPY`/`MERC`, `Victory=SPY\|MERCS` | `Spy`/`Merc`, `Victory=Spies\|Mercs` | som B | som B, lag från uppställningen |
+| Sant/falskt | `true`/`false` | `True`/`False` | som B | som B |
+| Sista mål | `LastObjectiveTimetaken` | `LastObjectiveTimeTaken` | som B | som B |
 
 Mer att tänka på:
 
+- **Format D.** Sedan 20 oktober 2026 skrivs varje match utan startrad, `[MatchInfo]` och `[PlayerN]`. Matcherna räknas i vinster, sidor och laguppställningar, men inte i kart- eller tidsstatistik, och snitt per spelare räknas bara på matcher som har statistik.
 - **Trasiga poster.** En post kan ha en start (`>>>>`) utan slut, när spelet kraschat eller matchen avbrutits, eller ett slut utan start. De markeras som *avbruten* eller *fragment* och räknas inte i statistiken, men listas under fliken Loggformat.
 - **`Victory=None`.** Matcher som avslutats med QuitGame eller ReturnToLobby har ingen vinnare. De räknas bara om du stänger av filtret "Bara avgjorda".
 - **Läge.** Format A skriver alltid `Multi`, så spelläget går inte att utläsa för de äldsta matcherna.

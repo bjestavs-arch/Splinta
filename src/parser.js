@@ -10,6 +10,9 @@
 //                     Alternate=False + Mode=Story på egna rader, Team=Spy|Merc,
 //                     Victory=Spies|Mercs, True/False, LastObjectiveTimeTaken
 //   C  (mars 2025–)   som B men NewGame=<lokal tid> ersatt av UTCTime=<ISO, UTC>
+//   D  (okt 2026–)    bara [TeamInfoSpy] / [TeamInfoMerc] / [EndGameInfo]: ingen
+//                     startrad, ingen [MatchInfo] (alltså ingen tid eller karta)
+//                     och inga [PlayerN]. Laguppställning och resultat finns kvar.
 //
 // Poster avgränsas av en rad med ">>>>" (start) och en rad med "<<<<" (slut).
 // Spelet skriver ibland en start utan slut (krasch/avbrott) och ibland ett
@@ -33,6 +36,12 @@ export const FORMATS = {
     id: 'C',
     label: 'Format C – UTC-tid',
     description: 'Som B, men starttiden loggas som UTCTime (ISO-datum i UTC) i stället för NewGame.',
+  },
+  D: {
+    id: 'D',
+    label: 'Format D – bara resultat',
+    description:
+      'Bara laguppställning och resultat: ingen startrad, ingen MatchInfo (alltså varken tid eller karta) och ingen statistik per spelare.',
   },
 };
 
@@ -104,13 +113,15 @@ function normalizeRecord(rec, index, prevFormat) {
   const anySec = mi || end || playerSecs[0];
   const camel = anySec && anySec.rawName !== anySec.rawName.toUpperCase();
   let format;
-  if (mi && 'utctime' in mi.fields) format = 'C';
+  if (!mi && end && (spy || merc)) format = 'D';
+  else if (mi && 'utctime' in mi.fields) format = 'C';
   else if (mi) format = camel ? 'B' : 'A';
   else if (!camel) format = 'A';
-  else format = prevFormat === 'C' ? 'C' : 'B'; // fragment i CamelCase: B och C går inte att skilja åt
+  else format = prevFormat === 'C' || prevFormat === 'D' ? 'C' : 'B'; // fragment i CamelCase: B och C går inte att skilja åt
 
   let status = 'complete';
-  if (!mi) status = 'fragment';
+  if (format === 'D') status = 'complete';
+  else if (!mi) status = 'fragment';
   else if (!end) status = 'incomplete';
 
   const f = mi ? mi.fields : {};

@@ -2,16 +2,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parseLog, normMap, normVictory, normTeam, parseNewGame, parseUtcTime } from '../src/parser.js';
-import { prepare, applyFilters, DEFAULT_FILTERS, playerStats, parseAliases, formatSummary, lineupStats } from '../src/analysis.js';
+import { prepare, applyFilters, DEFAULT_FILTERS, playerStats, parseAliases, formatSummary, lineupStats, mapStats } from '../src/analysis.js';
 
-// Utdrag ur en riktig logg (CRLF): fragment, A, avbruten A, A, B, fragment B, C.
+// Utdrag ur en riktig logg (CRLF): fragment, A, avbruten A, A, B, fragment B, C, D, D.
 const text = readFileSync(new URL('./fixtures/sample.log', import.meta.url), 'latin1');
 const { matches } = parseLog(text);
 
 test('hittar alla poster och deras status och format', () => {
   assert.deepEqual(
     matches.map((m) => `${m.format}:${m.status}`),
-    ['A:fragment', 'A:complete', 'A:incomplete', 'A:complete', 'B:complete', 'B:fragment', 'C:complete'],
+    ['A:fragment', 'A:complete', 'A:incomplete', 'A:complete', 'B:complete', 'B:fragment', 'C:complete', 'D:complete', 'D:complete'],
   );
 });
 
@@ -76,17 +76,20 @@ test('"Inf" blir oändligt', () => {
 test('analys: filter, skiftlägesoberoende namn och alias', () => {
   prepare(matches, parseAliases('LogiMoxx = LogiMoX'));
   const sel = applyFilters(matches, DEFAULT_FILTERS);
-  // Bara kompletta, avgjorda matcher med minst en spelare per sida: B och C.
-  assert.deepEqual(sel.map((m) => m.format), ['B', 'C']);
+  // Bara kompletta, avgjorda matcher med minst en spelare per sida.
+  assert.deepEqual(sel.map((m) => m.format), ['B', 'C', 'D', 'D']);
   const bj = playerStats(sel).find((p) => p.key === 'bjestavs');
-  assert.equal(bj.games, 2);
-  assert.equal(bj.wins, 1); // merc-vinst i B, förlust som merc i C
-  assert.equal(bj.merc.games, 2);
+  assert.equal(bj.games, 4);
+  assert.equal(bj.wins, 3); // merc-vinst i B, förlust i C, vinster i båda D
+  assert.equal(bj.merc.games, 3);
+  assert.equal(bj.merc.statGames, 2); // D saknar statistik per spelare
+  assert.equal(bj.mercKillsPerGame, (5 + 1) / 2);
   const all = applyFilters(matches, { ...DEFAULT_FILTERS, lineup: 'all' });
-  assert.equal(all.length, 3);
+  assert.equal(all.length, 5);
   assert.equal(applyFilters(matches, { ...DEFAULT_FILTERS, formats: ['C'] }).length, 1);
-  assert.equal(lineupStats(sel).length, 1); // samma möte i båda matcherna
-  assert.equal(lineupStats(sel)[0].aWins, 1);
+  const lineups = lineupStats(sel);
+  assert.equal(lineups[0].games, 3); // bjestavs+doxos mot kakan+LogiMoX i B, C och andra D
+  assert.equal(lineups[0].aWins, 2);
 });
 
 test('formatsammanfattning räknar trasiga poster', () => {
@@ -107,4 +110,16 @@ test('lag mot lag per karta', async () => {
   assert.deepEqual([ghost.games, ghost.aWins, ghost.aMercGames, ghost.aMercWins], [1, 1, 1, 1]);
   const zio = rows.find((r) => r.key === 'ZIOPLEX');
   assert.deepEqual([zio.games, zio.aWins, zio.aRate], [1, 0, 0]);
+});
+
+test('format D: bara laguppställning och resultat', () => {
+  const [d1, d2] = matches.slice(7);
+  assert.equal(d1.date, null);
+  assert.equal(d1.map.key, '(okänd)');
+  assert.equal(d1.winner, 'merc');
+  assert.equal(d1.playedTime, 42);
+  assert.deepEqual(d1.players.map((p) => [p.name, p.team, p.hasStats]), [['kakan', 'spy', false], ['bjestavs', 'merc', false], ['doxos', 'merc', false], ['LogiMoX', 'merc', false]]);
+  assert.equal(d2.winner, 'spy');
+  // Matcher utan karta räknas inte i kartstatistiken.
+  assert.ok(!mapStats(applyFilters(matches, DEFAULT_FILTERS)).some((r) => r.key === '(okänd)'));
 });

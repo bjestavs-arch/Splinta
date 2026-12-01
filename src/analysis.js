@@ -3,7 +3,7 @@
 export const DEFAULT_FILTERS = {
   from: null, // Date
   to: null, // Date
-  formats: ['A', 'B', 'C'],
+  formats: ['A', 'B', 'C', 'D'],
   map: '', // map.key
   player: '', // spelarnyckel som måste vara med
   lineup: 'versus', // 'versus' | 'even' | '2v2' | 'all'
@@ -90,9 +90,12 @@ export function overview(matches) {
   };
 }
 
+// statGames: matcher med statistik per spelare (format D saknar den).
 function emptySide() {
-  return { games: 0, wins: 0, kills: 0, deaths: 0, objectives: 0 };
+  return { games: 0, wins: 0, statGames: 0, kills: 0, deaths: 0, objectives: 0 };
 }
+
+export const UNKNOWN_MAP = '(okänd)';
 
 export function playerStats(matches) {
   const by = new Map();
@@ -115,6 +118,7 @@ export function playerStats(matches) {
       s.kills += p.kills;
       s.deaths += p.deaths;
       s.objectives += p.objectives;
+      if (p.hasStats) side.statGames++;
       side.kills += p.kills;
       side.deaths += p.deaths;
       side.objectives += p.objectives;
@@ -133,9 +137,9 @@ export function playerStats(matches) {
       spyWinRate: ratio(s.spy.wins, s.spy.games),
       mercWinRate: ratio(s.merc.wins, s.merc.games),
       mercKd: ratio(s.merc.kills, s.merc.deaths),
-      mercKillsPerGame: ratio(s.merc.kills, s.merc.games),
-      spyObjPerGame: ratio(s.spy.objectives, s.spy.games),
-      spyDeathsPerGame: ratio(s.spy.deaths, s.spy.games),
+      mercKillsPerGame: ratio(s.merc.kills, s.merc.statGames),
+      spyObjPerGame: ratio(s.spy.objectives, s.spy.statGames),
+      spyDeathsPerGame: ratio(s.spy.deaths, s.spy.statGames),
     }))
     .sort((a, b) => b.games - a.games);
 }
@@ -143,6 +147,7 @@ export function playerStats(matches) {
 export function mapStats(matches, splitVariants = false) {
   const by = new Map();
   for (const m of matches) {
+    if (m.map.key === UNKNOWN_MAP) continue;
     const key = splitVariants ? `${m.map.variant}|${m.map.key}` : m.map.key;
     let s = by.get(key);
     if (!s) {
@@ -301,7 +306,7 @@ export function teamKey(m, side) {
 export function mapMatchup(matches, a, b) {
   const by = new Map();
   for (const m of matches) {
-    if (!m.winner) continue;
+    if (!m.winner || m.map.key === UNKNOWN_MAP) continue;
     const spy = teamKey(m, 'spy');
     const merc = teamKey(m, 'merc');
     let aSide;

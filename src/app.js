@@ -210,13 +210,14 @@ function topPlayers(sel, n) {
 function renderOverview(view, sel) {
   const o = overview(sel);
   const broken = state.all.filter((m) => m.status !== 'complete').length;
+  const undated = sel.filter((m) => !m.date).length;
   const decided = sel.filter((m) => m.winner).length;
   view.innerHTML = `
     <div class="tiles">
       <div class="tile"><div class="k">Matcher</div><div class="v">${o.matches}</div><div class="d">av ${state.all.length} poster i loggen</div></div>
       <div class="tile"><div class="k">Speltid</div><div class="v">${hours(o.playedSeconds)}</div><div class="d">snitt ${dur(Math.round(o.playedSeconds / (o.matches || 1)))} per match</div></div>
       <div class="tile"><div class="k">Spionerna vann</div><div class="v">${pct(o.spyRate)}</div><div class="d">${o.spyWins} spionvinster, ${o.mercWins} legovinster</div></div>
-      <div class="tile"><div class="k">Period</div><div class="v" style="font-size:1.05rem;padding:.45rem 0">${fdate(o.first)} – ${fdate(o.last)}</div><div class="d">${broken} trasiga poster utelämnade</div></div>
+      <div class="tile"><div class="k">Period</div><div class="v" style="font-size:1.05rem;padding:.45rem 0">${fdate(o.first)} – ${fdate(o.last)}</div><div class="d">${undated ? `${undated} matcher utan datum (format D), ` : ''}${broken} trasiga poster utelämnade</div></div>
     </div>
     <div class="card">
       <div class="chart-head"><h2>Matcher per period</h2>${seg('gran', [['month', 'Månad'], ['quarter', 'Kvartal'], ['year', 'År']], state.granularity)}</div>
@@ -370,7 +371,7 @@ function renderMaps(view, sel) {
         <div class="legend"><span style="--c:var(--series-1)">Spioner</span><span style="--c:var(--series-2)">Legosoldater</span></div>
         ${seg('variants', [['0', 'Slå ihop varianter'], ['1', 'Dela upp varianter']], state.splitVariants ? '1' : '0')}
       </div>
-      <p class="muted">Kartnamnen har skrivits olika genom åren (t.ex. "Offshore Oilrig" och "OFFSHORE OILRIG") och finns i varianter som Enhanced, Phoenix's och UMP. Som standard slås de ihop till grundkartan. De ${top.length} mest spelade visas, streckad linje = 50 %.</p>
+      <p class="muted">Kartnamnen har skrivits olika genom åren (t.ex. "Offshore Oilrig" och "OFFSHORE OILRIG") och finns i varianter som Enhanced, Phoenix's och UMP. Som standard slås de ihop till grundkartan. Matcher utan karta (format D) räknas inte här. De ${top.length} mest spelade visas, streckad linje = 50 %.</p>
       <div id="c-maps"></div>
     </div>
     <div class="card">
@@ -474,7 +475,7 @@ function renderMatches(view, sel) {
         <thead><tr><th class="l">Tid</th><th class="l">Format</th><th class="l">Karta</th><th class="l">Spioner</th><th class="l">Legosoldater</th><th class="l">Vinnare</th><th>Längd</th><th class="l">Slut</th></tr></thead>
         <tbody>${page.map((m) => `
           <tr class="match-row" data-i="${m.index}">
-            <td class="l">${fdt(m.date)}</td><td class="l">${m.format}</td><td class="l">${esc(m.map.raw)}</td>
+            <td class="l">${m.date ? fdt(m.date) : '<span class="muted">okänd</span>'}</td><td class="l">${m.format}</td><td class="l">${m.map.raw ? esc(m.map.raw) : '<span class="muted">okänd</span>'}</td>
             <td class="l">${roster(m, 'spy')}</td><td class="l">${roster(m, 'merc')}</td>
             <td class="l">${m.winner ? `<span class="pill ${m.winner}">${sideName[m.winner]}</span>` : '<span class="muted">Ingen</span>'}</td>
             <td>${dur(m.playedTime)}</td><td class="l">${esc(m.finish ?? '–')}</td>
@@ -512,7 +513,7 @@ function matchDetail(m) {
   const rows = m.players
     .slice()
     .sort((a, b) => (a.team === b.team ? 0 : a.team === 'spy' ? -1 : 1))
-    .map((p) => `<tr><td class="l">${esc(p.name)}${p.host ? ' <span class="pill">värd</span>' : ''}</td><td class="l"><span class="pill ${p.team}">${sideName[p.team] ?? '?'}</span></td><td>${p.kills}</td><td>${p.deaths}</td><td>${p.objectives}</td></tr>`)
+    .map((p) => `<tr><td class="l">${esc(p.name)}${p.host ? ' <span class="pill">värd</span>' : ''}</td><td class="l"><span class="pill ${p.team}">${sideName[p.team] ?? '?'}</span></td>${p.hasStats ? `<td>${p.kills}</td><td>${p.deaths}</td><td>${p.objectives}</td>` : '<td class="muted">–</td><td class="muted">–</td><td class="muted">–</td>'}</tr>`)
     .join('');
   const t = (s) => m.teams[s];
   return `<div class="detail-grid">
@@ -520,11 +521,12 @@ function matchDetail(m) {
     <dl class="kv">
       <dt>Läge</dt><dd>${esc(m.mode ?? '–')}${m.format === 'A' ? ' <span class="muted">(format A skriver alltid "Multi")</span>' : ''}</dd>
       <dt>Lag</dt><dd>${c.spy} mot ${c.merc}</dd>
-      <dt>Mål</dt><dd>${m.objectivesTotal ?? '–'} st, sista klart efter ${dur(m.lastObjectiveTime)}</dd>
+      <dt>Mål</dt><dd>${m.objectivesTotal != null ? `${m.objectivesTotal} st, ` : ''}sista klart efter ${dur(m.lastObjectiveTime)}</dd>
       <dt>Tidsgräns</dt><dd>${m.timeLimit === Infinity ? '∞' : dur(m.timeLimit)}</dd>
       <dt>Liv</dt><dd>Spioner ${limit(t('spy')?.lives)}, lego ${limit(t('merc')?.lives)}</dd>
       <dt>Respawn</dt><dd>Spioner ${t('spy')?.respawnTime ?? '–'} s, lego ${t('merc')?.respawnTime ?? '–'} s</dd>
-      <dt>Logg</dt><dd class="raw">rad ${m.line}, format ${m.format}, ${m.timeSource === 'utc' ? 'UTCTime' : 'NewGame'}=${esc(m.rawTime)}</dd>
+      <dt>Logg</dt><dd class="raw">rad ${m.line}, format ${m.format}${m.rawTime ? `, ${m.timeSource === 'utc' ? 'UTCTime' : 'NewGame'}=${esc(m.rawTime)}` : ''}</dd>
+      ${m.format === 'D' ? '<dt>Obs</dt><dd class="muted">Format D loggar varken tid, karta eller statistik per spelare.</dd>' : ''}
     </dl>
   </div>`;
 }
@@ -537,16 +539,16 @@ function renderFormats(view) {
   view.innerHTML = `
     <div class="card">
       <h2>Hur loggen har förändrats</h2>
-      <p class="muted">Spelet har skrivit matcherna på tre olika sätt. Varje post känns igen för sig och översätts till samma modell, så statistiken går att jämföra över hela perioden. Filtret "Loggformat" ovan låter dig jämföra perioderna.</p>
+      <p class="muted">Spelet har skrivit matcherna på fyra olika sätt. Varje post känns igen för sig och översätts till samma modell, så statistiken går att jämföra över hela perioden. Filtret "Loggformat" ovan låter dig jämföra perioderna.</p>
       <div class="table-wrap"><table class="cmp">
-        <thead><tr><th class="l">Fält</th><th class="l">A (2021 – juni 2024)</th><th class="l">B (juni 2024 – mars 2025)</th><th class="l">C (mars 2025 –)</th></tr></thead>
+        <thead><tr><th class="l">Fält</th><th class="l">A (2021 – juni 2024)</th><th class="l">B (juni 2024 – mars 2025)</th><th class="l">C (mars 2025 – okt 2026)</th><th class="l">D (okt 2026 –)</th></tr></thead>
         <tbody>
-          <tr><td class="l">Sektioner</td><td class="l"><code>[MATCHINFO]</code>, <code>[ENDGAMEINFO]</code></td><td class="l"><code>[MatchInfo]</code>, <code>[EndGameInfo]</code></td><td class="l muted">som B</td></tr>
-          <tr><td class="l">Starttid</td><td class="l"><code>NewGame=Thu Apr 01 16:09:40 2021</code> (lokal tid)</td><td class="l muted">som A</td><td class="l"><code>UTCTime=2025-03-31 18:56:41</code> (UTC, visas i din lokala tid)</td></tr>
-          <tr><td class="l">Läge</td><td class="l"><code>Alternate=falseMode=Multi</code> (samma rad, säger inget om spelläget)</td><td class="l"><code>Alternate=False</code> + <code>Mode=Story</code></td><td class="l muted">som B</td></tr>
-          <tr><td class="l">Lag / vinnare</td><td class="l"><code>SPY</code>/<code>MERC</code>, <code>Victory=SPY|MERCS</code></td><td class="l"><code>Spy</code>/<code>Merc</code>, <code>Victory=Spies|Mercs</code></td><td class="l muted">som B</td></tr>
-          <tr><td class="l">Sant/falskt</td><td class="l"><code>true</code>/<code>false</code></td><td class="l"><code>True</code>/<code>False</code></td><td class="l muted">som B</td></tr>
-          <tr><td class="l">Sista mål</td><td class="l"><code>LastObjectiveTimetaken</code></td><td class="l"><code>LastObjectiveTimeTaken</code></td><td class="l muted">som B</td></tr>
+          <tr><td class="l">Sektioner</td><td class="l"><code>[MATCHINFO]</code>, <code>[ENDGAMEINFO]</code></td><td class="l"><code>[MatchInfo]</code>, <code>[EndGameInfo]</code></td><td class="l muted">som B</td><td class="l">bara <code>[TeamInfoSpy]</code>, <code>[TeamInfoMerc]</code>, <code>[EndGameInfo]</code>, ingen startrad och inga <code>[PlayerN]</code></td></tr>
+          <tr><td class="l">Starttid</td><td class="l"><code>NewGame=Thu Apr 01 16:09:40 2021</code> (lokal tid)</td><td class="l muted">som A</td><td class="l"><code>UTCTime=2025-03-31 18:56:41</code> (UTC, visas i din lokala tid)</td><td class="l">saknas, matcherna har ingen tid och ingen karta</td></tr>
+          <tr><td class="l">Läge</td><td class="l"><code>Alternate=falseMode=Multi</code> (samma rad, säger inget om spelläget)</td><td class="l"><code>Alternate=False</code> + <code>Mode=Story</code></td><td class="l muted">som B</td><td class="l">saknas</td></tr>
+          <tr><td class="l">Lag / vinnare</td><td class="l"><code>SPY</code>/<code>MERC</code>, <code>Victory=SPY|MERCS</code></td><td class="l"><code>Spy</code>/<code>Merc</code>, <code>Victory=Spies|Mercs</code></td><td class="l muted">som B</td><td class="l muted">som B, lagen läses från uppställningen</td></tr>
+          <tr><td class="l">Sant/falskt</td><td class="l"><code>true</code>/<code>false</code></td><td class="l"><code>True</code>/<code>False</code></td><td class="l muted">som B</td><td class="l muted">som B</td></tr>
+          <tr><td class="l">Sista mål</td><td class="l"><code>LastObjectiveTimetaken</code></td><td class="l"><code>LastObjectiveTimeTaken</code></td><td class="l muted">som B</td><td class="l muted">som B</td></tr>
         </tbody>
       </table></div>
     </div>
