@@ -87,9 +87,7 @@
   .checks li{display:flex;gap:12px;align-items:flex-start}
   .checks li::before{content:"";flex:none;width:22px;height:22px;margin-top:2px;border-radius:50%;background:var(--glow) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2305222b' stroke-width='3'%3E%3Cpath d='M5 12l5 5L20 7'/%3E%3C/svg%3E") center/14px no-repeat}
   .map-card{position:relative;border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow);aspect-ratio:4/5;background:var(--sand)}
-  .map-card iframe{width:100%;height:100%;border:0;filter:saturate(.8)}
-  [data-theme="dark"] .map-card iframe{filter:invert(.9) hue-rotate(180deg) saturate(.6)}
-  .map-tag{position:absolute;left:16px;bottom:16px;background:var(--surface);padding:10px 16px;border-radius:12px;font-weight:600;box-shadow:var(--shadow);font-size:.9rem}
+    .map-tag{position:absolute;left:16px;bottom:16px;background:var(--surface);padding:10px 16px;border-radius:12px;font-weight:600;box-shadow:var(--shadow);font-size:.9rem}
 
   /* Kort */
   .alt{background:var(--sand)}
@@ -237,9 +235,25 @@
       </ul>
     </div>
     <div class="map-card reveal">
-      <iframe title="Karta över Sanda och Västergarn" loading="lazy"
-        src="https://www.openstreetmap.org/export/embed.html?bbox=18.10%2C57.36%2C18.30%2C57.47&layer=mapnik&marker=57.42%2C18.20"></iframe>
-      <div class="map-tag">📍 Verksamhetsområde: Sanda & Västergarn</div>
+      <svg viewBox="0 0 400 500" style="width:100%;height:100%;display:block" role="img" aria-label="Schematisk karta över Sanda och Västergarn">
+        <defs><linearGradient id="sea" x1="0" x2="1"><stop offset="0" stop-color="#0b3d52"/><stop offset="1" stop-color="#0f86a8"/></linearGradient></defs>
+        <rect width="400" height="500" fill="url(#sea)"/>
+        <path d="M130 0H400V500H170C150 440 120 410 128 360S95 300 110 250 80 180 105 130 115 40 130 0Z" fill="#e9dcc3"/>
+        <path d="M128 360C120 410 150 440 170 500" stroke="#fff" stroke-opacity=".35" stroke-width="3" fill="none"/>
+        <g fill="none" stroke-linecap="round">
+          <path d="M290 90C250 140 230 180 225 240S200 330 205 400" stroke="#0b5d7a" stroke-width="4"/>
+          <path d="M225 240C260 260 300 250 340 280M205 400C240 410 280 400 320 430M290 90C320 120 350 130 370 160M225 160C190 170 160 190 150 230" stroke="#0f86a8" stroke-width="2.5" stroke-dasharray="1 7"/>
+        </g>
+        <g fill="#3fe0c5" stroke="#05222b" stroke-width="2">
+          <circle cx="290" cy="90" r="9"/><circle cx="225" cy="240" r="9"/><circle cx="205" cy="400" r="9"/>
+          <circle cx="340" cy="280" r="5"/><circle cx="320" cy="430" r="5"/><circle cx="370" cy="160" r="5"/><circle cx="150" cy="230" r="5"/>
+        </g>
+        <g font-family="Fraunces,serif" font-weight="700" font-size="22" fill="#14212b">
+          <text x="250" y="70">Sanda</text><text x="238" y="246">Fibernod</text><text x="222" y="390">Västergarn</text>
+        </g>
+        <text x="40" y="300" font-family="Inter,sans-serif" font-size="14" fill="#fff" fill-opacity=".7" transform="rotate(-80 40 300)">Östersjön</text>
+      </svg>
+      <div class="map-tag">Verksamhetsområde: Sanda &amp; Västergarn (schematisk)</div>
     </div>
   </div>
 </section>
